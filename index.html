@@ -1803,8 +1803,8 @@
             <div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-heading font-medium break-words">
               <i class="fa-solid fa-certificate text-amber-600 mr-1.5"></i> มาตรฐาน: ${eq.standard}
             </div>
-            <p class="text-sm text-slate-600 leading-relaxed break-words">${eq.description}</p>
-            ${eq.note ? `<div class="text-xs sm:text-sm text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 break-words"><i class="fa-solid fa-circle-info mr-1.5"></i>${eq.note}</div>` : ''}
+            <p class="text-sm text-slate-600 leading-relaxed break-words whitespace-pre-line">${eq.description}</p>
+            ${eq.note ? `<div class="text-xs sm:text-sm text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 break-words whitespace-pre-line"><i class="fa-solid fa-circle-info mr-1.5"></i>${eq.note}</div>` : ''}
             ${adminSupplierHTML}
             ${helmetBadgeHTML}
           </div>
