@@ -2392,7 +2392,7 @@
         helmetBox.classList.add('hidden');
       }
 
-      if (eq.code === 'PPE-002') {
+      if (eq.name && eq.name.includes('รองเท้า')) {
         shoeBox.classList.remove('hidden');
       } else {
         shoeBox.classList.add('hidden');
@@ -2418,8 +2418,9 @@
         return;
       }
 
-      const shoeSize = eq.code === 'PPE-002' ? document.getElementById('reqShoeSizeInput').value.trim() : '';
-      if (eq.code === 'PPE-002' && !shoeSize) {
+      const isShoe = eq.name && eq.name.includes('รองเท้า');
+      const shoeSize = isShoe ? document.getElementById('reqShoeSizeInput').value.trim() : '';
+      if (isShoe && !shoeSize) {
         showToast('กรุณาระบุเบอร์รองเท้านิรภัย', 'error');
         return;
       }
