@@ -946,7 +946,7 @@
               <img id="stockInPoImagePreviewImg" src="" alt="PO Preview" class="w-12 h-12 object-cover rounded-lg border border-emerald-300 bg-white shrink-0" />
               <span class="text-xs text-emerald-900 font-medium truncate">ตัวอย่างใบจัดซื้อที่แนบ</span>
             </div>
-            <button type="button" onclick="clearPoImage('stockIn')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-heading font-semibold whitespace-nowrap transition-colors">
+            <button type="button" onclick="clearPoImage('stockIn')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-heading font-semibold whitespace-nowrap transition-colors">
               <i class="fa-solid fa-trash-can mr-1"></i>ลบรูป
             </button>
           </div>
@@ -1663,7 +1663,10 @@
           const data = snapshot.val();
           if (data) {
             appState = normalizeState(data);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {}
+            populateRegisterDropdowns();
             refreshCurrentUI();
           } else {
             stateRef.set(appState).catch(() => {});
@@ -1861,6 +1864,10 @@
       if (loginForm) loginForm.classList.toggle('hidden', !isLogin);
       if (registerForm) registerForm.classList.toggle('hidden', isLogin);
 
+      if (!isLogin) {
+        populateRegisterDropdowns();
+      }
+
       if (loginBtn) {
         loginBtn.className = isLogin
           ? 'flex-1 py-2 rounded-lg bg-white text-navy-900 shadow-sm font-heading font-semibold text-sm transition-all'
@@ -2017,22 +2024,6 @@
       const customBox = document.getElementById('regCustomPosBox');
       if (!posSel || !customBox) return;
       customBox.classList.toggle('hidden', posSel.value !== '__OTHER__');
-    }
-
-    function populateRegPositions() {
-      const deptId = document.getElementById('regDeptSelect').value;
-      const dept = appState.departments.find(d => d.id === deptId);
-      const posSel = document.getElementById('regPosSelect');
-      const positions = dept ? dept.positions : [];
-      posSel.innerHTML =
-        positions.map(p => `<option value="${p}">${p}</option>`).join('') +
-        `<option value="__OTHER__">อื่นๆ (ระบุตำแหน่งเอง)</option>`;
-      onRegPosChange();
-    }
-
-    function onRegPosChange() {
-      const val = document.getElementById('regPosSelect').value;
-      document.getElementById('regCustomPosBox').classList.toggle('hidden', val !== '__OTHER__');
     }
 
     function autoGenerateUsernameFromThai() {
@@ -2748,7 +2739,6 @@
 
       // อัปเดตตัวเลือกเดือนในช่อง Dropdown
       const monthFilterEl = document.getElementById('overviewMonthFilter');
-      const shortMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
       const monthKeys = [...new Set(appState.requests.map(r => getYearMonthKey(r.date)).filter(Boolean))].sort().reverse();
       let selectedMonth = 'ALL';
       if (monthFilterEl) {
@@ -3170,44 +3160,6 @@
       });
     }
 
-    function renderLowStockCharts(lows) {
-      const barCanvas = document.getElementById('lowStockBarChart');
-      if (!barCanvas || !lows.length) return;
-
-      const barCtx = barCanvas.getContext('2d');
-      if (lowStockBarChartInstance) lowStockBarChartInstance.destroy();
-
-      lowStockBarChartInstance = new Chart(barCtx, {
-        type: 'bar',
-        data: {
-          labels: lows.map(e => e.code),
-          datasets: [
-            {
-              label: 'ขั้นต่ำ',
-              data: lows.map(e => e.minStock),
-              backgroundColor: '#F59E0B',
-              borderRadius: 6
-            },
-            {
-              label: 'คงเหลือ',
-              data: lows.map(e => e.stock),
-              backgroundColor: '#EF4444',
-              borderRadius: 6
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { position: 'bottom' },
-            tooltip: { mode: 'nearest', intersect: true }
-          },
-          scales: { y: { beginAtZero: true } }
-        }
-      });
-    }
-
     function showKpiDetail(type) {
       const panel = document.getElementById('kpiDetailPanel');
       const title = document.getElementById('kpiDetailTitle');
@@ -3582,34 +3534,6 @@
       a.click();
       URL.revokeObjectURL(url);
       showToast('ส่งออกไฟล์สรุปยอดเบิก CSV เรียบร้อยแล้ว');
-    }
-
-    function exportHistoryCSV() {
-      const rows = [['ประจำเดือน', 'วันที่เบิก', 'เลขที่คำขอ', 'รหัสพนักงาน', 'ผู้ขอเบิก', 'หน่วยงาน', 'รหัสอุปกรณ์', 'ชื่ออุปกรณ์', 'จำนวนเบิก']];
-      appState.requests.forEach(r => {
-        const eq = appState.equipments.find(e => e.id === r.equipId);
-        rows.push([
-          getThaiMonthYearLabel(r.date),
-          r.date,
-          r.id,
-          r.empCode,
-          r.empName,
-          getDeptName(r.deptId),
-          eq ? eq.code : '',
-          eq ? eq.name : '',
-          r.qty
-        ]);
-      });
-
-      const csvContent = '\uFEFF' + rows.map(e => e.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `PPE_Fire_Report_${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('ส่งออกไฟล์รายงาน CSV เรียบร้อยแล้ว');
     }
 
     function renderAdminInventoryTables() {
@@ -4048,23 +3972,6 @@
       showToast('บันทึกสิทธิ์หน่วยงานและตำแหน่งงานเรียบร้อยแล้ว');
     }
 
-    function toggleAllPermCheckboxes(checked) {
-      document.querySelectorAll('#permDeptCheckboxes input[type="checkbox"]').forEach(el => {
-        el.checked = checked;
-      });
-    }
-
-    function saveEquipPermissions() {
-      const eqId = document.getElementById('permEquipId').value;
-      const eq = appState.equipments.find(e => e.id === eqId);
-      const checked = [...document.querySelectorAll('#permDeptCheckboxes input:checked')].map(el => el.value);
-      eq.allowedDepts = checked;
-      saveState();
-      closeModal('equipPermModal');
-      renderAdminInventoryTables();
-      showToast('บันทึกสิทธิ์หน่วยงานเรียบร้อยแล้ว');
-    }
-
     // Helmet Color Config Modal
     function openHelmetConfigModal() {
       renderHelmetConfigEditors();
@@ -4385,7 +4292,7 @@
         return;
       }
 
-      appState.users = appState.users.filter(u => u.id !== userId);
+      appState.users = appState.users.filter(x => x.id !== userId);
       saveState();
       openUserModal();
       showToast(`ลบบัญชีผู้ใช้ "${target.fullName}" เรียบร้อยแล้ว`);
@@ -4415,6 +4322,19 @@
     // Initialize on load
     window.onload = function () {
       initRealtimeSync();
+      if (stateRef) {
+        stateRef.once('value').then(snapshot => {
+          const data = snapshot.val();
+          if (data) {
+            appState = normalizeState(data);
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {}
+            populateRegisterDropdowns();
+            refreshCurrentUI();
+          }
+        }).catch(() => {});
+      }
       populateRegisterDropdowns();
       updateNavForSession();
       if (!currentSession) {
