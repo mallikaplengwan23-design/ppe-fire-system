@@ -1638,20 +1638,20 @@
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-        if (stateRef) {
-          stateRef.set(appState).catch(err => {
-            if (err && (err.code === 'PERMISSION_DENIED' || String(err).includes('permission_denied'))) {
-              if (!firebasePermissionWarned) {
-                firebasePermissionWarned = true;
-                showToast('Firebase บล็อกการบันทึก (กรุณาตั้งค่า Rules เป็น true) ระบบสำรองข้อมูลในเครื่องแทน', 'warning');
-              }
-            } else {
-              console.warn('Firebase save warning:', err);
-            }
-          });
-        }
       } catch (e) {
-        console.error('Failed to save state:', e);
+        console.warn('localStorage full or unavailable (will still sync to Firebase):', e);
+      }
+      if (stateRef) {
+        stateRef.set(appState).catch(err => {
+          if (err && (err.code === 'PERMISSION_DENIED' || String(err).includes('permission_denied'))) {
+            if (!firebasePermissionWarned) {
+              firebasePermissionWarned = true;
+              showToast('Firebase บล็อกการบันทึก (กรุณาตั้งค่า Rules เป็น true)', 'warning');
+            }
+          } else {
+            console.warn('Firebase save warning:', err);
+          }
+        });
       }
     }
 
@@ -1684,6 +1684,16 @@
 
     function refreshCurrentUI() {
       updateAdminNewBadge();
+      const authModal = document.getElementById('authModal');
+      if (authModal && !authModal.classList.contains('hidden')) {
+        const regDeptSel = document.getElementById('regDeptSelect');
+        const prevVal = regDeptSel ? regDeptSel.value : '';
+        populateRegisterDropdowns();
+        if (regDeptSel && prevVal && appState.departments.some(d => d.id === prevVal)) {
+          regDeptSel.value = prevVal;
+          populateRegPositions();
+        }
+      }
       const stdView = document.getElementById('standardsView');
       const empView = document.getElementById('employeeView');
       const adminView = document.getElementById('adminView');
@@ -3797,9 +3807,9 @@
       reader.onload = function (e) {
         const img = new Image();
         img.onload = function () {
-          // ย่อขนาดรูปภาพอัตโนมัติ (กว้าง/สูงไม่เกิน 600px และบีบอัด JPEG) เพื่อให้บันทึกลงระบบได้ไม่เต็มพื้นที่
+          // ย่อขนาดรูปภาพอัตโนมัติ (กว้าง/สูงไม่เกิน 320px และบีบอัด JPEG 0.62) เพื่อให้บันทึกได้ครบทุกรายการโดยไม่เต็มพื้นที่
           const canvas = document.createElement('canvas');
-          const MAX_SIZE = 600;
+          const MAX_SIZE = 320;
           let width = img.width;
           let height = img.height;
           if (width > height) {
@@ -3817,7 +3827,7 @@
           canvas.height = height;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, width, height);
-          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.62);
           document.getElementById('equipImageInput').value = compressedDataUrl;
           updateEquipImagePreview();
           showToast('ย่อขนาดและอัปโหลดรูปภาพเรียบร้อยแล้ว');
